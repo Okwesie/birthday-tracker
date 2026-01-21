@@ -7,6 +7,9 @@ A beautiful React application for tracking birthdays with a modern, responsive U
 - 🎉 Today's birthdays highlighted with confetti
 - 📅 Upcoming birthdays countdown (next 30 days)
 - 🔒 Admin panel for managing birthday data
+- ➕ Add birthdays singularly or in bulk
+- 🔄 Centralized data storage (syncs across all users)
+- 🚫 Duplicate detection and handling
 - 📱 Fully responsive design
 - 🎨 Beautiful gradient UI with animations
 
@@ -57,3 +60,17 @@ Set the `VITE_SITE_NAME` environment variable to customize the site name display
 To access the admin panel for managing birthdays:
 - Click on "sentinel360" in the footer
 - Enter password: `admin2411`
+
+## Admin Features
+
+The admin panel supports:
+- **Single Entry**: Add birthdays one at a time with a form
+- **Bulk Upload**: Upload a text file or paste multiple birthdays at once
+- **Duplicate Handling**: Automatically detects and skips duplicate entries
+- **Centralized Sync**: All changes sync across all users (requires database setup for production)
+
+## Database Setup for Production
+
+**Important**: For production deployment, you need to set up a database for centralized data storage. The app uses localStorage as a fallback for local development, but for production, use a database (Supabase, MongoDB Atlas, etc.).
+
+See [DATABASE_SETUP.md](./DATABASE_SETUP.md) for detailed instructions.

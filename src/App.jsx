@@ -1,5 +1,343 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Gift, Clock, Sparkles, Users, Lock, Upload, FileText, LogOut, Save } from 'lucide-react';
+import { Calendar, Gift, Clock, Sparkles, Users, Lock, Upload, FileText, LogOut, Save, Trash2, UserPlus, AlertCircle, AlertTriangle, X } from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import { getDatabase, ref, set, get, onValue } from 'firebase/database';
+
+// Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAmXrOCrx3xIjyIuWrNxs0rGtqkxfuI2qo",
+  authDomain: "loveinc-birthdays.firebaseapp.com",
+  databaseURL: "https://loveinc-birthdays-default-rtdb.firebaseio.com",
+  projectId: "loveinc-birthdays",
+  storageBucket: "loveinc-birthdays.firebasestorage.app",
+  messagingSenderId: "805582738275",
+  appId: "1:805582738275:web:2559cf23254be4f8a1f956"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+
+const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fullMonthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// Admin Login Component - OUTSIDE main component
+const AdminLogin = ({ password, setPassword, loginError, onLogin, onCancel }) => {
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 animate-fade-in">
+      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-md w-full border border-gray-700 shadow-2xl animate-scale-in">
+        <div className="text-center mb-6">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 rounded-full bg-blue-400/10">
+              <Lock className="w-10 h-10 text-blue-400" />
+            </div>
+          </div>
+          <h2 className="text-2xl font-bold text-white">Admin Login</h2>
+          <p className="text-gray-400 text-sm mt-2">Enter your password to access the admin panel</p>
+        </div>
+        <form onSubmit={onLogin}>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter password"
+            autoComplete="new-password"
+            className="w-full px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-blue-500 focus:outline-none mb-4 transition-colors"
+            autoFocus
+          />
+          {loginError && (
+            <div className="mb-4 p-3 rounded-lg bg-red-600/20 border border-red-500/30">
+              <p className="text-red-400 text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                {loginError}
+              </p>
+            </div>
+          )}
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 px-4 py-3 rounded-lg bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex-1 px-4 py-3 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors font-semibold"
+            >
+              Login
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Admin Panel Component - OUTSIDE main component
+const AdminPanel = ({ 
+  birthdays, 
+  birthdayText, 
+  setBirthdayText,
+  singleName,
+  setSingleName,
+  singleMonth,
+  setSingleMonth,
+  singleDay,
+  setSingleDay,
+  showSingleForm,
+  setShowSingleForm,
+  saveMessage,
+  onClose,
+  onFileUpload,
+  onSaveBulk,
+  onAddSingle,
+  onDelete
+}) => {
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 overflow-y-auto animate-fade-in">
+      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-6xl w-full border border-gray-700 my-8 shadow-2xl animate-scale-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-blue-400/10">
+              <Lock className="w-6 h-6 text-blue-400" />
+            </div>
+            <h2 className="text-3xl font-bold text-white">Admin Panel</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-gray-400 hover:text-white text-2xl transition-colors p-2 rounded-lg hover:bg-gray-700"
+            aria-label="Close"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left Column - Add Birthdays */}
+          <div className="space-y-6">
+            {/* Single Birthday Form */}
+            <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <UserPlus className="w-6 h-6 text-green-400" />
+                  <h3 className="text-xl font-semibold text-white">Add Single Birthday</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSingleForm(!showSingleForm)}
+                  className="text-sm text-blue-400 hover:text-blue-300"
+                >
+                  {showSingleForm ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              
+              {showSingleForm && (
+                <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="text"
+                    value={singleName}
+                    onChange={(e) => setSingleName(e.target.value)}
+                    placeholder="Name"
+                    autoComplete="off"
+                    className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-green-500 focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <select
+                      value={singleMonth}
+                      onChange={(e) => setSingleMonth(e.target.value)}
+                      className="px-4 py-2 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-green-500 focus:outline-none"
+                    >
+                      <option value="">Month</option>
+                      {fullMonthNames.map((month, idx) => (
+                        <option key={idx} value={idx + 1}>{month}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      value={singleDay}
+                      onChange={(e) => setSingleDay(e.target.value)}
+                      placeholder="Day"
+                      min="1"
+                      max="31"
+                      autoComplete="off"
+                      className="px-4 py-2 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-green-500 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onAddSingle}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors font-semibold"
+                  >
+                    <Save className="w-4 h-4" />
+                    Add Birthday
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Bulk Upload */}
+            <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
+              <div className="flex items-center gap-3 mb-4">
+                <Upload className="w-6 h-6 text-blue-400" />
+                <h3 className="text-xl font-semibold text-white">Upload Birthday List (.txt)</h3>
+              </div>
+              <input
+                type="file"
+                accept=".txt"
+                onChange={onFileUpload}
+                className="w-full text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer"
+              />
+            </div>
+
+            {/* Bulk Text Input */}
+            <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
+              <div className="flex items-center gap-3 mb-4">
+                <FileText className="w-6 h-6 text-purple-400" />
+                <h3 className="text-xl font-semibold text-white">Paste Birthday List</h3>
+              </div>
+              <textarea
+                value={birthdayText}
+                onChange={(e) => setBirthdayText(e.target.value)}
+                placeholder="Paste your birthday list here...
+Example format:
+January
+Tracy- 14th January
+Aseda - 19th January
+Akua and Kofi - 21st"
+                autoComplete="off"
+                spellCheck="false"
+                className="w-full h-48 px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-purple-500 focus:outline-none font-mono text-sm resize-none"
+              />
+              <button
+                type="button"
+                onClick={onSaveBulk}
+                className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 transition-colors font-semibold"
+              >
+                <Save className="w-4 h-4" />
+                Save Bulk Birthdays
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column - Current Birthdays List */}
+          <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
+            <div className="flex items-center gap-3 mb-4">
+              <Users className="w-6 h-6 text-amber-400" />
+              <h3 className="text-xl font-semibold text-white">All Birthdays ({birthdays.length})</h3>
+            </div>
+            <div className="max-h-[600px] overflow-y-auto space-y-2">
+              {birthdays
+                .sort((a, b) => {
+                  if (a.month !== b.month) return a.month - b.month;
+                  return a.day - b.day;
+                })
+                .map((birthday, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg hover:bg-gray-800 transition-colors">
+                    <div>
+                      <div className="text-white font-medium">{birthday.name}</div>
+                      <div className="text-gray-400 text-sm">
+                        {monthNames[birthday.month - 1]} {birthday.day}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(idx)}
+                      className="p-2 rounded-lg bg-red-600/20 hover:bg-red-600/40 transition-colors text-red-400"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Save Message */}
+        {saveMessage && (
+          <div className={`mt-6 p-4 rounded-lg flex items-start gap-3 ${saveMessage.includes('✅') ? 'bg-green-600/20 border border-green-500/30 text-green-300' : saveMessage.includes('⚠️') ? 'bg-yellow-600/20 border border-yellow-500/30 text-yellow-300' : 'bg-red-600/20 border border-red-500/30 text-red-300'}`}>
+            {(saveMessage.includes('✅') || saveMessage.includes('⚠️') || saveMessage.includes('❌')) && (
+              <AlertCircle className={`w-5 h-5 mt-0.5 flex-shrink-0 ${saveMessage.includes('✅') ? 'text-green-400' : saveMessage.includes('⚠️') ? 'text-yellow-400' : 'text-red-400'}`} />
+            )}
+            <p className="flex-1">{saveMessage}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Confirmation Dialog Component - OUTSIDE main component
+const ConfirmationDialog = ({ 
+  isOpen, 
+  title, 
+  message, 
+  confirmText = "Confirm", 
+  cancelText = "Cancel",
+  onConfirm, 
+  onCancel,
+  type = "warning" // "warning", "danger", "info"
+}) => {
+  if (!isOpen) return null;
+
+  const iconConfig = {
+    warning: { color: "text-amber-400", bg: "bg-amber-400/10", Icon: AlertCircle },
+    danger: { color: "text-red-400", bg: "bg-red-400/10", Icon: AlertTriangle },
+    info: { color: "text-blue-400", bg: "bg-blue-400/10", Icon: AlertCircle }
+  };
+
+  const buttonConfig = {
+    warning: "bg-amber-600 hover:bg-amber-700",
+    danger: "bg-red-600 hover:bg-red-700",
+    info: "bg-blue-600 hover:bg-blue-700"
+  };
+
+  const config = iconConfig[type];
+  const Icon = config.Icon;
+
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] p-4 animate-fade-in">
+      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-md w-full border border-gray-700 shadow-2xl animate-scale-in">
+        <div className="flex items-start gap-4 mb-6">
+          <div className={`flex-shrink-0 p-3 rounded-full ${config.color} ${config.bg}`}>
+            <Icon className="w-6 h-6" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-2xl font-bold text-white mb-2">{title}</h3>
+            <p className="text-gray-300 leading-relaxed">{message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-shrink-0 text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-700"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 px-6 py-3 rounded-lg bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+          >
+            {cancelText}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={`flex-1 px-6 py-3 rounded-lg ${buttonConfig[type]} text-white transition-colors font-semibold`}
+          >
+            {confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const BirthdayTracker = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -11,8 +349,37 @@ const BirthdayTracker = () => {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [birthdayText, setBirthdayText] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [birthdays, setBirthdays] = useState([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Single birthday entry form
+  const [singleName, setSingleName] = useState('');
+  const [singleMonth, setSingleMonth] = useState('');
+  const [singleDay, setSingleDay] = useState('');
+  const [showSingleForm, setShowSingleForm] = useState(false);
+  
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmText: 'Confirm',
+    cancelText: 'Cancel',
+    type: 'warning',
+    onConfirm: null
+  });
 
-  // Default birthday data
+  // Load birthdays from Firebase on mount
+  useEffect(() => {
+    const birthdaysRef = ref(database, 'birthdays');
+    
+    // Listen for real-time updates
+    const unsubscribe = onValue(birthdaysRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        setBirthdays(data);
+      } else {
+        // Initialize with default data if empty
   const defaultBirthdays = [
     { name: "Tracy", month: 1, day: 14 },
     { name: "Aseda", month: 1, day: 19 },
@@ -56,12 +423,13 @@ const BirthdayTracker = () => {
     { name: "Asantewaa", month: 12, day: 25 },
     { name: "Dede", month: 12, day: 29 },
   ];
+        set(birthdaysRef, defaultBirthdays);
+      }
+      setLoading(false);
+    });
 
-  // Load birthdays from localStorage or use default
-  const [birthdays, setBirthdays] = useState(() => {
-    const stored = localStorage.getItem('loveinc_birthdays');
-    return stored ? JSON.parse(stored) : defaultBirthdays;
-  });
+    return () => unsubscribe();
+  }, []);
 
   // Parse birthday text into structured data
   const parseBirthdayText = (text) => {
@@ -88,7 +456,6 @@ const BirthdayTracker = () => {
       
       // Parse name and date
       if (currentMonth) {
-        // Match patterns like "Tracy- 14th January" or "Tracy - 14"
         const match = line.match(/^([^-]+)-\s*(\d+)/);
         if (match) {
           const names = match[1].trim();
@@ -114,6 +481,19 @@ const BirthdayTracker = () => {
     return parsed;
   };
 
+  // Remove duplicates based on name, month, and day
+  const removeDuplicates = (birthdayArray) => {
+    const seen = new Set();
+    return birthdayArray.filter(b => {
+      const key = `${b.name.toLowerCase().trim()}-${b.month}-${b.day}`;
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  };
+
   // Handle file upload
   const handleFileUpload = (event) => {
     const file = event.target.files[0];
@@ -127,28 +507,125 @@ const BirthdayTracker = () => {
     }
   };
 
-  // Save birthdays to localStorage
-  const saveBirthdays = () => {
+  // Save bulk birthdays to Firebase
+  const saveBulkBirthdays = async () => {
     if (!birthdayText.trim()) {
       setSaveMessage('Please enter or upload birthday data');
+      setTimeout(() => setSaveMessage(''), 3000);
       return;
     }
     
+    try {
     const parsed = parseBirthdayText(birthdayText);
     
     if (parsed.length === 0) {
       setSaveMessage('No valid birthdays found. Please check the format.');
+        setTimeout(() => setSaveMessage(''), 3000);
       return;
     }
     
-    setBirthdays(parsed);
-    localStorage.setItem('loveinc_birthdays', JSON.stringify(parsed));
-    setSaveMessage(`Successfully saved ${parsed.length} birthdays!`);
+      // Merge with existing birthdays and remove duplicates
+      const merged = [...birthdays, ...parsed];
+      const unique = removeDuplicates(merged);
+      
+      // Save to Firebase
+      const birthdaysRef = ref(database, 'birthdays');
+      await set(birthdaysRef, unique);
+      
+      setSaveMessage(`✅ Successfully saved ${parsed.length} birthdays! (${unique.length} total after removing duplicates)`);
+      setBirthdayText('');
     
     setTimeout(() => {
       setSaveMessage('');
-      setShowAdminPanel(false);
-    }, 2000);
+      }, 3000);
+    } catch (error) {
+      setSaveMessage(`❌ Error saving birthdays: ${error.message}`);
+      setTimeout(() => setSaveMessage(''), 3000);
+    }
+  };
+
+  // Add single birthday
+  const addSingleBirthday = async () => {
+    if (!singleName.trim() || !singleMonth || !singleDay) {
+      setSaveMessage('Please fill in all fields');
+      setTimeout(() => setSaveMessage(''), 3000);
+      return;
+    }
+
+    const day = parseInt(singleDay);
+    const month = parseInt(singleMonth);
+
+    if (day < 1 || day > 31) {
+      setSaveMessage('Invalid day. Please enter a day between 1 and 31.');
+      setTimeout(() => setSaveMessage(''), 3000);
+      return;
+    }
+
+    try {
+      const newBirthday = { name: singleName.trim(), month, day };
+      
+      // Check for duplicate
+      const isDuplicate = birthdays.some(
+        b => b.name.toLowerCase() === newBirthday.name.toLowerCase() && 
+             b.month === newBirthday.month && 
+             b.day === newBirthday.day
+      );
+
+      if (isDuplicate) {
+        setSaveMessage('⚠️ This birthday already exists!');
+        setTimeout(() => setSaveMessage(''), 3000);
+        return;
+      }
+
+      const updated = [...birthdays, newBirthday];
+      
+      // Save to Firebase
+      const birthdaysRef = ref(database, 'birthdays');
+      await set(birthdaysRef, updated);
+      
+      setSaveMessage('✅ Birthday added successfully!');
+      setSingleName('');
+      setSingleMonth('');
+      setSingleDay('');
+      setShowSingleForm(false);
+      
+      setTimeout(() => setSaveMessage(''), 3000);
+    } catch (error) {
+      setSaveMessage(`❌ Error adding birthday: ${error.message}`);
+      setTimeout(() => setSaveMessage(''), 3000);
+    }
+  };
+
+  // Delete a birthday
+  const deleteBirthday = async (index) => {
+    const birthday = birthdays[index];
+    
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Delete Birthday',
+      message: `Are you sure you want to delete ${birthday.name}'s birthday (${monthNames[birthday.month - 1]} ${birthday.day})? This action cannot be undone.`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          const updated = birthdays.filter((_, i) => i !== index);
+          const birthdaysRef = ref(database, 'birthdays');
+          await set(birthdaysRef, updated);
+          setSaveMessage('✅ Birthday deleted successfully!');
+          setTimeout(() => setSaveMessage(''), 3000);
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        } catch (error) {
+          setSaveMessage(`❌ Error deleting birthday: ${error.message}`);
+          setTimeout(() => setSaveMessage(''), 3000);
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        }
+      }
+    });
+  };
+
+  const handleCancelConfirm = () => {
+    setConfirmDialog({ ...confirmDialog, isOpen: false, onConfirm: null });
   };
 
   // Handle admin login
@@ -169,8 +646,21 @@ const BirthdayTracker = () => {
   const handleLogout = () => {
     setIsAdmin(false);
     setShowAdminPanel(false);
+    setShowSingleForm(false);
   };
 
+  const handleCancelLogin = () => {
+    setShowAdminLogin(false);
+    setPassword('');
+    setLoginError('');
+  };
+
+  const handleCloseAdminPanel = () => {
+    setShowAdminPanel(false);
+    setShowSingleForm(false);
+  };
+
+  // Clock update
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date());
@@ -207,7 +697,6 @@ const BirthdayTracker = () => {
     .filter(b => b.daysUntil > 0 && b.daysUntil <= 30)
     .sort((a, b) => a.daysUntil - b.daysUntil);
 
-  // Get next birthday - handle multiple people on same date
   const nextBirthdayDate = birthdays
     .map(b => ({ ...b, daysUntil: getDaysUntilBirthday(b) }))
     .filter(b => b.daysUntil > 0)
@@ -225,131 +714,8 @@ const BirthdayTracker = () => {
     }
   }, [todaysBirthdays.length]);
 
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  
   // Get site name from environment variable
   const siteName = import.meta.env.VITE_SITE_NAME || 'Love Inc Birthdays';
-
-  // Admin Login Modal
-  const AdminLogin = () => (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-md w-full border border-gray-700">
-        <div className="text-center mb-6">
-          <Lock className="w-12 h-12 mx-auto mb-3 text-blue-400" />
-          <h2 className="text-2xl font-bold text-white">Admin Login</h2>
-        </div>
-        <form onSubmit={handleLogin}>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="w-full px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-blue-500 focus:outline-none mb-4"
-            autoFocus
-          />
-          {loginError && (
-            <p className="text-red-400 text-sm mb-4">{loginError}</p>
-          )}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setShowAdminLogin(false);
-                setPassword('');
-                setLoginError('');
-              }}
-              className="flex-1 px-4 py-3 rounded-lg bg-gray-700 text-white hover:bg-gray-600 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 px-4 py-3 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-            >
-              Login
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-
-  // Admin Panel
-  const AdminPanel = () => (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 overflow-y-auto">
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-4xl w-full border border-gray-700 my-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-3xl font-bold text-white">Admin Panel</h2>
-          <button
-            onClick={() => setShowAdminPanel(false)}
-            className="text-gray-400 hover:text-white text-2xl"
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="space-y-6">
-          {/* File Upload */}
-          <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
-            <div className="flex items-center gap-3 mb-4">
-              <Upload className="w-6 h-6 text-blue-400" />
-              <h3 className="text-xl font-semibold text-white">Upload Birthday List</h3>
-            </div>
-            <input
-              type="file"
-              accept=".txt"
-              onChange={handleFileUpload}
-              className="w-full text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer"
-            />
-            <p className="text-gray-400 text-sm mt-2">Upload a .txt file with birthday data</p>
-          </div>
-
-          {/* Text Input */}
-          <div className="bg-gray-700/50 rounded-xl p-6 border border-gray-600">
-            <div className="flex items-center gap-3 mb-4">
-              <FileText className="w-6 h-6 text-purple-400" />
-              <h3 className="text-xl font-semibold text-white">Or Paste Birthday List</h3>
-            </div>
-            <textarea
-              value={birthdayText}
-              onChange={(e) => setBirthdayText(e.target.value)}
-              placeholder="Paste your birthday list here...
-Example format:
-January
-Tracy- 14th January
-Aseda - 19th January"
-              className="w-full h-64 px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-purple-500 focus:outline-none font-mono text-sm"
-            />
-            <p className="text-gray-400 text-sm mt-2">Format: Month name as header, then "Name - Day" on each line</p>
-          </div>
-
-          {/* Save Message */}
-          {saveMessage && (
-            <div className={`p-4 rounded-lg ${saveMessage.includes('Success') ? 'bg-green-600/20 border border-green-500 text-green-300' : 'bg-red-600/20 border border-red-500 text-red-300'}`}>
-              {saveMessage}
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="flex gap-4">
-            <button
-              onClick={saveBirthdays}
-              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors font-semibold"
-            >
-              <Save className="w-5 h-5" />
-              Save Birthdays
-            </button>
-            <button
-              onClick={() => setShowAdminPanel(false)}
-              className="px-6 py-3 rounded-lg bg-gray-700 text-white hover:bg-gray-600 transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 
   const Confetti = () => {
     if (!showConfetti) return null;
@@ -380,15 +746,66 @@ Aseda - 19th January"
     );
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-white mx-auto mb-4"></div>
+          <p className="text-xl">Loading birthdays...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 text-white p-4 md:p-8">
       <Confetti />
       
+      {/* Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmText={confirmDialog.confirmText}
+        cancelText={confirmDialog.cancelText}
+        type={confirmDialog.type}
+        onConfirm={confirmDialog.onConfirm || (() => {})}
+        onCancel={handleCancelConfirm}
+      />
+      
       {/* Admin Login Modal */}
-      {showAdminLogin && <AdminLogin />}
+      {showAdminLogin && (
+        <AdminLogin
+          password={password}
+          setPassword={setPassword}
+          loginError={loginError}
+          onLogin={handleLogin}
+          onCancel={handleCancelLogin}
+        />
+      )}
       
       {/* Admin Panel */}
-      {showAdminPanel && <AdminPanel />}
+      {showAdminPanel && (
+        <AdminPanel
+          birthdays={birthdays}
+          birthdayText={birthdayText}
+          setBirthdayText={setBirthdayText}
+          singleName={singleName}
+          setSingleName={setSingleName}
+          singleMonth={singleMonth}
+          setSingleMonth={setSingleMonth}
+          singleDay={singleDay}
+          setSingleDay={setSingleDay}
+          showSingleForm={showSingleForm}
+          setShowSingleForm={setShowSingleForm}
+          saveMessage={saveMessage}
+          onClose={handleCloseAdminPanel}
+          onFileUpload={handleFileUpload}
+          onSaveBulk={saveBulkBirthdays}
+          onAddSingle={addSingleBirthday}
+          onDelete={deleteBirthday}
+        />
+      )}
       
       <style>{`
         @keyframes fall {
@@ -410,6 +827,30 @@ Aseda - 19th January"
         }
         .pulse-glow {
           animation: pulse-glow 2s ease-in-out infinite;
+        }
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.2s ease-out;
+        }
+        @keyframes scale-in {
+          from {
+            opacity: 0;
+            transform: scale(0.95);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        .animate-scale-in {
+          animation: scale-in 0.2s ease-out;
         }
       `}</style>
 
@@ -596,6 +1037,7 @@ Aseda - 19th January"
             Built with ❤️ by{' '}
             {!isAdmin ? (
               <button
+                type="button"
                 onClick={() => setShowAdminLogin(true)}
                 className="font-semibold text-blue-200 hover:text-blue-100 transition-colors inline-flex items-center gap-1 group"
               >
@@ -611,12 +1053,14 @@ Aseda - 19th January"
           {isAdmin && (
             <div className="mt-3 flex items-center justify-center gap-2">
               <button
+                type="button"
                 onClick={() => setShowAdminPanel(true)}
                 className="px-3 py-1 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 transition-colors border border-blue-500/30 text-xs font-semibold"
               >
                 Manage Birthdays
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
                 className="px-3 py-1 rounded-lg bg-red-600/30 hover:bg-red-600/50 transition-colors border border-red-500/30 text-xs"
               >

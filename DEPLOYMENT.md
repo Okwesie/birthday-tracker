@@ -22,6 +22,17 @@ git push -u origin main
 
 ## Step 2: Deploy to Vercel
 
+### Important: Database Setup Required
+
+**For production deployment, you need to set up a database** because Vercel serverless functions don't have persistent file storage. The app currently uses localStorage as a fallback, but for centralized data that syncs across all users, you need a database.
+
+**Recommended Options:**
+- **Supabase** (Free tier available) - Easy setup
+- **MongoDB Atlas** (Free tier available)
+- **Vercel KV** (Redis-based, paid)
+
+See [DATABASE_SETUP.md](./DATABASE_SETUP.md) for detailed instructions on setting up a database.
+
 ### Option A: Deploy via Vercel Dashboard (Recommended)
 
 1. Go to [vercel.com](https://vercel.com) and sign in
@@ -39,8 +50,11 @@ git push -u origin main
      - **Name**: `VITE_SITE_NAME`
      - **Value**: Your custom site name (e.g., "Love Inc Birthdays", "My Birthday Tracker", etc.)
      - **Environment**: Select all (Production, Preview, Development)
+   - **Optional**: `VITE_API_URL` - If you need to point to a different API endpoint
 
 6. Click **"Deploy"**
+
+**Note**: After deployment, the API routes at `/api/birthdays` will use in-memory storage (not persistent). For production, you must integrate a database. See DATABASE_SETUP.md for details.
 
 ### Option B: Deploy via Vercel CLI
 
