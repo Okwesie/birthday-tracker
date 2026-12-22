@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, Gift, Clock, Sparkles, Users, Lock, Upload, FileText, LogOut, Save, Trash2, UserPlus, AlertCircle, AlertTriangle, X } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, set, get, onValue } from 'firebase/database';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 
 // Firebase configuration
 const firebaseConfig = {
@@ -17,12 +18,13 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const database = getDatabase(app);
+const auth = getAuth(app);
 
 const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fullMonthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 // Admin Login Component - OUTSIDE main component
-const AdminLogin = ({ password, setPassword, loginError, onLogin, onCancel }) => {
+const AdminLogin = ({ email, setEmail, password, setPassword, loginError, onLogin, onCancel }) => {
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 animate-fade-in">
       <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-8 max-w-md w-full border border-gray-700 shadow-2xl animate-scale-in">
@@ -33,17 +35,25 @@ const AdminLogin = ({ password, setPassword, loginError, onLogin, onCancel }) =>
             </div>
           </div>
           <h2 className="text-2xl font-bold text-white">Admin Login</h2>
-          <p className="text-gray-400 text-sm mt-2">Enter your password to access the admin panel</p>
+          <p className="text-gray-400 text-sm mt-2">Sign in with your admin account to manage birthdays</p>
         </div>
         <form onSubmit={onLogin}>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Admin email"
+            autoComplete="username"
+            className="w-full px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-blue-500 focus:outline-none mb-4 transition-colors"
+            autoFocus
+          />
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter password"
-            autoComplete="new-password"
+            autoComplete="current-password"
             className="w-full px-4 py-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:border-blue-500 focus:outline-none mb-4 transition-colors"
-            autoFocus
           />
           {loginError && (
             <div className="mb-4 p-3 rounded-lg bg-red-600/20 border border-red-500/30">
@@ -344,6 +354,7 @@ const BirthdayTracker = () => {
   const [showConfetti, setShowConfetti] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -368,6 +379,14 @@ const BirthdayTracker = () => {
     type: 'warning',
     onConfirm: null
   });
+
+  // Keep admin state in step with the Firebase sign-in
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setIsAdmin(!!user);
+    });
+    return () => unsubscribeAuth();
+  }, []);
 
   // Load birthdays from Firebase on mount
   useEffect(() => {
@@ -423,7 +442,8 @@ const BirthdayTracker = () => {
     { name: "Asantewaa", month: 12, day: 25 },
     { name: "Dede", month: 12, day: 29 },
   ];
-        set(birthdaysRef, defaultBirthdays);
+        // Only the signed-in admin may write; visitors' attempts are refused by the rules
+        set(birthdaysRef, defaultBirthdays).catch(() => {});
       }
       setLoading(false);
     });
@@ -628,22 +648,24 @@ const BirthdayTracker = () => {
     setConfirmDialog({ ...confirmDialog, isOpen: false, onConfirm: null });
   };
 
-  // Handle admin login
-  const handleLogin = (e) => {
+  // Handle admin login (Firebase Authentication)
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (password === 'admin2411') {
-      setIsAdmin(true);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       setShowAdminLogin(false);
       setLoginError('');
+      setEmail('');
       setPassword('');
-    } else {
-      setLoginError('Incorrect password');
+    } catch (error) {
+      setLoginError('Incorrect email or password');
       setPassword('');
     }
   };
 
   // Handle admin logout
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await signOut(auth);
     setIsAdmin(false);
     setShowAdminPanel(false);
     setShowSingleForm(false);
@@ -651,6 +673,7 @@ const BirthdayTracker = () => {
 
   const handleCancelLogin = () => {
     setShowAdminLogin(false);
+    setEmail('');
     setPassword('');
     setLoginError('');
   };
@@ -776,6 +799,8 @@ const BirthdayTracker = () => {
       {/* Admin Login Modal */}
       {showAdminLogin && (
         <AdminLogin
+          email={email}
+          setEmail={setEmail}
           password={password}
           setPassword={setPassword}
           loginError={loginError}

@@ -59,7 +59,8 @@ Set the `VITE_SITE_NAME` environment variable to customize the site name display
 
 To access the admin panel for managing birthdays:
 - Click on "sentinel360" in the footer
-- Enter password: `admin2411`
+- Sign in with the admin email and password set up in Firebase Authentication
+- Only that account can change the birthdays list (enforced by `database.rules.json`)
 
 ## Admin Features
 

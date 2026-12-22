@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "birthdays": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'REPLACE_WITH_ADMIN_UID' && newData.exists()",
+      ".validate": "newData.numChildren() <= 500",
+      "$i": {
+        ".validate": "$i.matches(/^[0-9]+$/) && newData.hasChildren(['name','month','day'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+        "month": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12" },
+        "day": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 31" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
